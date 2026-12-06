@@ -1,7 +1,6 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import OrderForm from "../../components/OrderForm/OrderForm";
 import "./Cart.css";
 
 function Cart() {
@@ -13,7 +12,6 @@ function Cart() {
     );
   });
 
-  const [showOrderForm, setShowOrderForm] = useState(false);
 
   const updateCart = (updatedCart) => {
     setCart(updatedCart);
@@ -229,22 +227,16 @@ function Cart() {
 
           <button
             className="checkout-btn"
-            onClick={() => setShowOrderForm(true)}
+            onClick={() => window.location.href = "https://gangabakers.in/online-order"}
           >
-            Order on WhatsApp
+            Order Now
           </button>
 
         </aside>
 
       </div>
 
-      {showOrderForm && (
-        <OrderForm
-          cart={cart}
-          total={total}
-          onClose={() => setShowOrderForm(false)}
-        />
-      )}
+      
 
     </section>
   );
