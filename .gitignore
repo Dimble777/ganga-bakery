@@ -30,3 +30,10 @@ dist-ssr
 # Supabase local secrets
 supabase/.env
 supabase/.env.*
+src/admin/AdminLogin/products-backup.json
+
+# Temporary development and migration backups
+*.backup.*
+*.before-*
+image-migration-backup.json
+image-migration-results.json

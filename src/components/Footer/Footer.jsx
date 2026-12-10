@@ -27,7 +27,7 @@ function Footer() {
 
           <div className="footer-socials">
 
-            <a href="#" aria-label="Instagram">
+            <a href="https://www.instagram.com/gangabakeryandsweets/" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
               Instagram
             </a>
 
@@ -85,8 +85,8 @@ function Footer() {
             Bangalore, Karnataka
           </p>
 
-          <a href="tel:+919000000000">
-            +91 90000 00000
+          <a href="tel:+91 8277314777">
+            +91 8277314777
           </a>
 
           <a href="mailto:info@gangabakery.com">

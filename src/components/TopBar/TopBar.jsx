@@ -1,20 +1,17 @@
-
 import "./TopBar.css";
-
-import {
-  FaShoppingCart,
-  FaUser
-} from "react-icons/fa";
-
-import { useNavigate } from "react-router-dom";
+import { FaInstagram } from "react-icons/fa";
 
 function TopBar() {
-
-  const navigate = useNavigate();
+  const instagramUrl = [
+    "https:",
+    "",
+    "www.instagram.com",
+    "gangabakeryandsweets",
+    ""
+  ].join("/");
 
   return (
     <div className="topbar">
-
       <div className="topbar-left">
         📍 9 Outlets Across Bangalore
       </div>
@@ -24,25 +21,25 @@ function TopBar() {
       </div>
 
       <div className="topbar-right">
-
-        {/* CART */}
-
-        <span
-          className="topbar-icon"
-          onClick={() => navigate("/cart")}
-          style={{ cursor: "pointer" }}
+        <a
+          href={instagramUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Instagram"
+          style={{
+            color: "white",
+            display: "flex",
+            alignItems: "center",
+            gap: "6px",
+            textDecoration: "none",
+            fontSize: "16px"
+          }}
         >
-          <FaShoppingCart />
-          <span>Cart</span>
-        </span>
-
-
-       
+          <FaInstagram />
+        </a>
       </div>
-
     </div>
   );
 }
 
 export default TopBar;
-

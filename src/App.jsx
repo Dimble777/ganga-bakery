@@ -1,7 +1,6 @@
 
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { supabase } from "./utils/supabase";
 
 import TopBar from "./components/TopBar/TopBar";
 import Navbar from "./components/Navbar/Navbar";
@@ -32,82 +31,133 @@ function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [adminPage, setAdminPage] = useState("dashboard");
 
-  const isAdminPage = window.location.pathname === "/admin";
-const ADMIN_UID = "1a190000-04af-4cda-b057-7112fc6a9d83";
+  const location = useLocation();
 
-const isLoggedIn =
-  session?.user?.id === ADMIN_UID;
+  const isAdminPage = location.pathname === "/admin";
 
+  const isLoggedIn = session?.user?.role === "admin";
+
+  // Restore MongoDB admin session
   useEffect(() => {
+    if (!isAdminPage) return;
+
     let mounted = true;
 
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (error) {
-        console.error("Could not restore Supabase session:", error);
-      }
+    setAuthLoading(true);
 
-      if (mounted) {
-        setSession(data?.session ?? null);
-        setAuthLoading(false);
-      }
-    });
+    const restoreSession = async () => {
+      try {
+        const response = await fetch("/api/auth/session", {
+          credentials: "same-origin",
+          cache: "no-store",
+        });
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      setSession(newSession);
-      setAuthLoading(false);
-    });
+        const data = await response.json();
+
+        if (mounted) {
+          if (response.ok && data.success) {
+            setSession({ user: data.user });
+          } else {
+            setSession(null);
+          }
+        }
+      } catch (error) {
+        console.error("Could not restore admin session:", error);
+
+        if (mounted) {
+          setSession(null);
+        }
+      } finally {
+        if (mounted) {
+          setAuthLoading(false);
+        }
+      }
+    };
+
+    restoreSession();
 
     return () => {
       mounted = false;
-      subscription.unsubscribe();
     };
-  }, []);
+  }, [isAdminPage]);
 
-  const handleLogout = async () => {
-    const { error } = await supabase.auth.signOut();
-
-    if (error) {
-      console.error("Admin logout error:", error);
-      alert("Could not log out. Please try again.");
-      return;
-    }
-
+  // Handle successful admin login
+  const handleLogin = (user) => {
+    setSession({ user });
     setAdminPage("dashboard");
   };
 
+  // Secure admin logout
+  const handleLogout = async () => {
+    try {
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        alert("Could not log out. Please try again.");
+        return;
+      }
+
+      setSession(null);
+      setAdminPage("dashboard");
+    } catch (error) {
+      console.error("Admin logout error:", error);
+      alert("Could not log out. Please try again.");
+    }
+  };
+
+  // Admin portal
   if (isAdminPage) {
     if (authLoading) {
       return <p>Checking admin session...</p>;
     }
 
     if (!isLoggedIn) {
+      return <AdminLogin onLogin={handleLogin} />;
+    }
+
+    if (adminPage === "products") {
       return (
-        <AdminLogin
-          onLogin={() => setAdminPage("dashboard")}
+        <AdminProducts
+          onBack={() => setAdminPage("dashboard")}
         />
       );
     }
 
-    if (adminPage === "products") {
-      return <AdminProducts onBack={() => setAdminPage("dashboard")} />;
-    }
-
     if (adminPage === "categories") {
-      return <AdminCategories onBack={() => setAdminPage("dashboard")} />;
+      return (
+        <AdminCategories
+          onBack={() => setAdminPage("dashboard")}
+        />
+      );
     }
 
     if (adminPage === "offers") {
-      return <AdminOffers onBack={() => setAdminPage("dashboard")} />;
+      return (
+        <AdminOffers
+          onBack={() => setAdminPage("dashboard")}
+        />
+      );
     }
 
     if (adminPage === "outlets") {
-      return <AdminOutlets onBack={() => setAdminPage("dashboard")} />;
+      return (
+        <AdminOutlets
+          onBack={() => setAdminPage("dashboard")}
+        />
+      );
     }
 
     if (adminPage === "reviews") {
-      return <AdminReviews onBack={() => setAdminPage("dashboard")} />;
+      return (
+        <AdminReviews
+          onBack={() => setAdminPage("dashboard")}
+        />
+      );
     }
 
     return (
@@ -122,6 +172,7 @@ const isLoggedIn =
     );
   }
 
+  // Public website
   return (
     <Routes>
       <Route
@@ -131,7 +182,7 @@ const isLoggedIn =
             <TopBar />
             <Navbar />
             <PremiumHero />
-           <Offers />
+            <Offers />
             <BestSellers />
             <Outlets />
             <CustomerReviews />
@@ -140,6 +191,7 @@ const isLoggedIn =
           </>
         }
       />
+
       <Route path="/products" element={<Products />} />
       <Route path="/category/:category" element={<CategoryPage />} />
       <Route path="/outlets/:id" element={<OutletDetails />} />

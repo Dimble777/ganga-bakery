@@ -1,10 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { supabase } from "../../utils/supabase";
 import "./AdminOutlets.css";
-
-const TABLE = "outlets";
-const BUCKET = "outlet-images";
 
 function normalizeOutletName(value) {
   return String(value || "")
@@ -35,17 +31,23 @@ function AdminOutlets({ onBack }) {
     setLoading(true);
 
     try {
-      const { data, error } = await supabase
-        .from(TABLE)
-        .select("*")
-        .order("id", { ascending: true });
+      const response = await fetch("/api/admin/outlets", {
+        credentials: "same-origin",
+        cache: "no-store"
+      });
 
-      if (error) throw error;
+      const result = await response.json();
 
-      setOutlets(data || []);
+      if (!response.ok || !result.success ||
+          !Array.isArray(result.outlets)) {
+        throw new Error(result.message || "Could not load outlets.");
+      }
+
+      setOutlets(result.outlets);
+
     } catch (error) {
       console.error("Could not load outlets:", error);
-      alert(`Could not load outlets: ${error.message}`);
+      alert(error.message);
     } finally {
       setLoading(false);
     }
@@ -88,23 +90,23 @@ function AdminOutlets({ onBack }) {
   }
 
   async function uploadImage(file) {
-    const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
-    const path = `${crypto.randomUUID()}.${extension}`;
+    const formData = new FormData();
 
-    const { error } = await supabase.storage
-      .from(BUCKET)
-      .upload(path, file, {
-        upsert: false,
-        contentType: file.type,
-      });
+    formData.append("image", file);
 
-    if (error) throw error;
+    const response = await fetch("/api/images", {
+      method: "POST",
+      credentials: "same-origin",
+      body: formData
+    });
 
-    const { data } = supabase.storage
-      .from(BUCKET)
-      .getPublicUrl(path);
+    const result = await response.json();
 
-    return data.publicUrl;
+    if (!response.ok || !result.success || !result.imageUrl) {
+      throw new Error(result.message || "Image upload failed.");
+    }
+
+    return result.imageUrl;
   }
 
   async function handleSubmit(e) {
@@ -147,29 +149,34 @@ function AdminOutlets({ onBack }) {
         address: trimmedAddress,
         phone: trimmedPhone,
         hours: hours.trim(),
-        image: imageUrl || null,
+        image: imageUrl || "",
         mapLink: mapLink.trim(),
         whatsapp: whatsapp.trim(),
       };
 
-      if (editingId !== null) {
-        const { error } = await supabase
-          .from(TABLE)
-          .update(outletData)
-          .eq("id", editingId);
 
-        if (error) throw error;
+      const isEditing = editingId !== null;
 
-        alert("Outlet updated successfully.");
-      } else {
-        const { error } = await supabase
-          .from(TABLE)
-          .insert([{ ...outletData, active: true }]);
+      const url = isEditing
+        ? "/api/admin/outlets/" + encodeURIComponent(editingId)
+        : "/api/admin/outlets";
 
-        if (error) throw error;
+      const response = await fetch(url, {
+        method: isEditing ? "PUT" : "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(outletData)
+      });
 
-        alert("Outlet added successfully.");
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Could not save outlet.");
       }
+
+      alert(result.message);
 
       clearForm();
       await loadOutlets();
@@ -214,12 +221,21 @@ function AdminOutlets({ onBack }) {
     }
 
     try {
-      const { error } = await supabase
-        .from(TABLE)
-        .delete()
-        .eq("id", id);
 
-      if (error) throw error;
+      const response = await fetch(
+        "/api/admin/outlets/" + encodeURIComponent(id),
+        {
+          method: "DELETE",
+          credentials: "same-origin"
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Could not delete outlet.");
+      }
+
 
       if (String(editingId) === String(id)) {
         clearForm();
@@ -371,7 +387,7 @@ function AdminOutlets({ onBack }) {
           {loading ? (
             <p>Loading outlets...</p>
           ) : outlets.length === 0 ? (
-            <p>No outlets found in Supabase. Add your first outlet above.</p>
+            <p>No outlets found. Add your first outlet above.</p>
           ) : (
             <div className="outlet-list">
               {outlets.map((outlet) => (

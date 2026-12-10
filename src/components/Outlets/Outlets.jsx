@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "../../utils/supabase";
+
 import "./Outlets.css";
 
 function Outlets() {
@@ -26,13 +26,14 @@ function Outlets() {
 
     async function loadOutlets() {
       try {
-        const { data, error } = await supabase
-          .from("outlets")
-          .select("*")
-          .eq("active", true);
+        const response = await fetch("/api/outlets", {
+          cache: "no-store"
+        });
 
-        if (error) {
-          throw error;
+        const data = await response.json();
+
+        if (!response.ok || !Array.isArray(data)) {
+          throw new Error("Could not load outlets.");
         }
 
         const orderedOutlets = [...(data || [])].sort((a, b) => {
@@ -49,7 +50,7 @@ function Outlets() {
           setOutlets(orderedOutlets);
         }
       } catch (error) {
-        console.error("Error loading outlets from Supabase:", error);
+        console.error("Error loading outlets from MongoDB:", error);
 
         if (mounted) {
           setOutlets([]);

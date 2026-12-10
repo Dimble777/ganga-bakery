@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { supabase } from "../../utils/supabase";
+
 import "./Offers.css";
 
 function Offers() {
@@ -12,19 +12,18 @@ function Offers() {
 
     async function loadOffers() {
       try {
-        const { data, error } = await supabase
-          .from("offers")
-          .select("*")
-          .eq("active", true)
-          .order("created_at", { ascending: false });
+        const response = await fetch("/api/offers", {
+          cache: "no-store"
+        });
 
-        if (error) {
-          console.error("Error loading offers:", error);
-          return;
+        const data = await response.json();
+
+        if (!response.ok || !Array.isArray(data)) {
+          throw new Error("Could not load offers.");
         }
 
         if (mounted) {
-          setOffers(data || []);
+          setOffers(data);
         }
       } catch (error) {
         console.error("Unexpected error loading offers:", error);
@@ -51,7 +50,7 @@ function Offers() {
   ].join("-");
 
   const activeOffers = offers.filter((offer) => {
-    // Supabase column names are startDate and endDate.
+    // MongoDB offer validity dates.
     const startDate = offer.startDate;
     const endDate = offer.endDate;
 

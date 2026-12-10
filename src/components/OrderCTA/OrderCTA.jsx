@@ -1,25 +1,14 @@
-import { useNavigate } from "react-router-dom";
+
 import "./OrderCTA.css";
 
 function OrderCTA() {
-  const navigate = useNavigate();
-
-  const handleWhatsApp = () => {
-    const phoneNumber = "91XXXXXXXXXX";
-
-    const message = encodeURIComponent(
-      "Hi Ganga Bakery! I would like to know more about your products."
-    );
-
-    window.open(
-      `https://wa.me/${phoneNumber}?text=${message}`,
-      "_blank"
-    );
+  const handleOrderOnline = () => {
+    window.location.href =
+      "https://gangabakers.in/online-order";
   };
 
   return (
     <section className="order-cta">
-
       <div className="order-cta-content">
 
         <p className="order-cta-label">
@@ -44,25 +33,16 @@ function OrderCTA() {
         </p>
 
         <div className="order-cta-buttons">
-
           <button
+            type="button"
             className="cta-order-btn"
-            onClick={() => navigate("/cart")}
+            onClick={handleOrderOnline}
           >
             Order Online
           </button>
-
-          <button
-            className="cta-contact-btn"
-            onClick={handleWhatsApp}
-          >
-            Contact Us
-          </button>
-
         </div>
 
       </div>
-
     </section>
   );
 }

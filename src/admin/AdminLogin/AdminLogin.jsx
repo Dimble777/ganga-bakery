@@ -1,6 +1,5 @@
 
 import { useState } from "react";
-import { supabase } from "../../utils/supabase";
 import "./AdminLogin.css";
 
 function AdminLogin({ onLogin }) {
@@ -16,19 +15,27 @@ function AdminLogin({ onLogin }) {
     setLoading(true);
 
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+        }),
       });
 
-      if (error) {
-        alert("Login failed. Please check your email and password.");
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        alert(data.message || "Login failed.");
         return;
       }
 
-      if (data.user) {
-        onLogin();
-      }
+      setPassword("");
+      onLogin(data.user);
     } catch (error) {
       console.error("Admin login error:", error);
       alert("Unable to log in. Please try again.");
@@ -46,6 +53,7 @@ function AdminLogin({ onLogin }) {
         <form onSubmit={handleLogin}>
           <div className="admin-input-group">
             <label htmlFor="admin-email">Email</label>
+
             <input
               id="admin-email"
               type="email"
@@ -59,6 +67,7 @@ function AdminLogin({ onLogin }) {
 
           <div className="admin-input-group">
             <label htmlFor="admin-password">Password</label>
+
             <input
               id="admin-password"
               type="password"

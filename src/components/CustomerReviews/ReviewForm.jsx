@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { supabase } from "../../utils/supabase";
+
 import "./ReviewForm.css";
 
 function ReviewForm({ onClose }) {
@@ -51,17 +51,24 @@ function ReviewForm({ onClose }) {
     setErrorMessage("");
 
     try {
-      const { error } = await supabase
-        .from("reviews")
-        .insert({
+      const response = await fetch("/api/reviews", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
           name: cleanName,
-          location: cleanLocation || null,
+          location: cleanLocation,
           rating,
-          review: cleanReview,
-          status: "pending",
-        });
+          review: cleanReview
+        })
+      });
 
-      if (error) throw error;
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Review submission failed.");
+      }
 
       alert(
         "Thank you for your review! ❤️\n\n" +

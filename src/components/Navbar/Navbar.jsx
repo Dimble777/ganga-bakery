@@ -2,49 +2,54 @@
 import "./Navbar.css";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FaShoppingCart } from "react-icons/fa";
-import { supabase } from "../../utils/supabase";
+import { FaInstagram } from "react-icons/fa";
 import gangaLogo from "../../assets/logo/ganga-logo.svg";
 
 function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
+
   const [categories, setCategories] = useState([
-    "Cakes" ,
-  "Theme Cake",
-  "Wedding Cake",
-  "Special Moments",
-  "Pastries",
-  "Bread",
-  "Biscuits & Cookies",
-  "Savory",
-  "Desserts",
-  "Snacks",
-]);
+    "Cakes",
+    "Theme Cake",
+    "Wedding Cake",
+    "Special Moments",
+    "Pastries",
+    "Bread",
+    "Biscuits & Cookies",
+    "Savory",
+    "Desserts",
+    "Snacks",
+  ]);
 
   const navigate = useNavigate();
 
   useEffect(() => {
     let isMounted = true;
 
-    async function loadCategories() {
-      const { data, error } = await supabase
-        .from("categories")
-        .select("id, name")
-        .order("id", { ascending: true });
 
-      if (error) {
-        console.error("Error loading navbar categories:", error);
-        return;
-      }
+async function loadCategories() {
+  try {
+    const response = await fetch("/api/categories", {
+      cache: "no-store"
+    });
 
-      if (isMounted) {
-        setCategories(
-          (data || [])
-            .map((category) => category.name)
-            .filter(Boolean)
-        );
-      }
+    const data = await response.json();
+
+    if (!response.ok || !Array.isArray(data)) {
+      throw new Error("Could not load categories.");
     }
+
+    if (isMounted) {
+      setCategories(
+        data
+          .map(category => category.name)
+          .filter(Boolean)
+      );
+    }
+  } catch (error) {
+    console.error("Error loading navbar categories:", error);
+  }
+}
 
     loadCategories();
 
@@ -72,6 +77,11 @@ function Navbar() {
     navigate(`/category/${slug}`);
   };
 
+  const handleOrderNow = () => {
+    window.location.href =
+      "https://gangabakers.in/online-order";
+  };
+
   return (
     <nav className="navbar">
       <button
@@ -96,9 +106,14 @@ function Navbar() {
         <img src={gangaLogo} alt="Ganga Bakery" />
       </div>
 
-      <ul className={`nav-links ${menuOpen ? "mobile-open" : ""}`}>
+      <ul
+        className={`nav-links ${menuOpen ? "mobile-open" : ""}`}
+      >
         {navLinks.map((item) => (
-          <li key={item} onClick={() => handleNavigation(item)}>
+          <li
+            key={item}
+            onClick={() => handleNavigation(item)}
+          >
             {item}
           </li>
         ))}
@@ -106,18 +121,21 @@ function Navbar() {
 
       <div className="mobile-actions">
         <div className="mobile-icons">
-          <button
+          <a
             className="mobile-icon-btn"
-            aria-label="Shopping cart"
-            onClick={() => navigate("/cart")}
+            href="https://www.instagram.com/gangabakeryandsweets/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Instagram"
+            style={{ textDecoration: "none", color: "inherit" }}
           >
-            <FaShoppingCart />
-          </button>
+            <FaInstagram />
+          </a>
         </div>
 
         <button
           className="navbar-order-btn"
-          onClick={() => navigate("/cart")}
+          onClick={handleOrderNow}
         >
           Order Now
         </button>

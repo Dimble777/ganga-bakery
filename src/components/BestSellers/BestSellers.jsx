@@ -2,7 +2,10 @@
 import "./BestSellers.css";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { getFeaturedProducts } from "../../utils/productStorage";
+import {
+  getFeaturedProducts,
+  getProductImageUrl,
+} from "../../utils/productStorage";
 
 function BestSellers() {
   const navigate = useNavigate();
@@ -10,20 +13,17 @@ function BestSellers() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Load featured products from Supabase
+  // Load featured products from MongoDB
   useEffect(() => {
     let cancelled = false;
 
     const loadProducts = async () => {
       try {
-       const featuredProducts = await getFeaturedProducts();
+        const featuredProducts = await getFeaturedProducts();
 
-
-
-
-if (!cancelled) {
-  setProducts(featuredProducts);
-}
+        if (!cancelled) {
+          setProducts(featuredProducts);
+        }
       } catch (error) {
         console.error("Products loading error:", error);
 
@@ -123,7 +123,7 @@ if (!cancelled) {
             >
               <div className="product-image">
                 <img
-                  src={product.image}
+                  src={getProductImageUrl(product.image)}
                   alt={product.name}
                   loading="lazy"
                 />
@@ -136,9 +136,7 @@ if (!cancelled) {
 
                 <h3>{product.name}</h3>
 
-                <p className="product-price">
-                  ₹{product.price}
-                </p>
+
               </div>
             </div>
           ))}

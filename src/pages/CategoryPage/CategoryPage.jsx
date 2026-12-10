@@ -188,27 +188,13 @@ function CategoryPage() {
                   </div>
                 )}
 
-                <button
-                  type="button"
-                  className="category-image-cart-btn"
-                  onClick={() => handleAddToCart(product)}
-                >
-                  Add to Cart
-                </button>
+
               </div>
 
-              <div className="category-product-info">
-                <h2>{product.name}</h2>
 
-                {product.description && (
-                  <p>{product.description}</p>
-                )}
-
-                <strong>
-                  ₹
-                  {Number(product.price || 0).toLocaleString("en-IN")}
-                </strong>
-              </div>
+                <div className="category-product-info">
+  <h2>{product.name}</h2>
+</div>
             </article>
           ))}
         </div>

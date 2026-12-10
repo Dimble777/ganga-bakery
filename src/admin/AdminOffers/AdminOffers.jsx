@@ -1,60 +1,83 @@
 
 import { useEffect, useState } from "react";
-import { supabase } from "../../utils/supabase";
 import "./AdminOffers.css";
 
-const FUNCTION_URL =
-  `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/manage-offers`;
 
 async function manageOffers(payload) {
-  const {
-    data: { session },
-    error: sessionError,
-  } = await supabase.auth.getSession();
+  const { action, id, ...details } = payload;
 
-  if (sessionError) throw sessionError;
+  let url = "/api/admin/offers";
+  let method = "GET";
+  let body;
 
-  if (!session?.access_token) {
-    throw new Error("Please log in again to manage offers.");
+  switch (action) {
+    case "list":
+      break;
+
+    case "create":
+      method = "POST";
+      body = details;
+      break;
+
+    case "toggle":
+      url += "/" + encodeURIComponent(id) + "/active";
+      method = "PATCH";
+      body = { active: details.active };
+      break;
+
+    case "delete":
+      url += "/" + encodeURIComponent(id);
+      method = "DELETE";
+      break;
+
+    default:
+      throw new Error("Invalid offer operation.");
   }
 
-  const response = await fetch(FUNCTION_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${session.access_token}`,
-      apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-    },
-    body: JSON.stringify(payload),
-  });
+  const options = {
+    method,
+    credentials: "same-origin",
+    cache: "no-store"
+  };
 
+  if (body !== undefined) {
+    options.headers = {
+      "Content-Type": "application/json"
+    };
+    options.body = JSON.stringify(body);
+  }
+
+  const response = await fetch(url, options);
   const result = await response.json();
 
-  if (!response.ok) {
-    throw new Error(result.error || "Offer operation failed.");
+  if (!response.ok || !result.success) {
+    throw new Error(
+      result.message || "Offer operation failed."
+    );
   }
 
   return result;
 }
 
-function fileToBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
+async function uploadOfferImage(file) {
+  const formData = new FormData();
+  formData.append("image", file);
 
-    reader.onload = () => {
-      if (typeof reader.result !== "string") {
-        reject(new Error("Could not read the image."));
-        return;
-      }
-
-      resolve(reader.result.split(",")[1]);
-    };
-
-    reader.onerror = () =>
-      reject(new Error("Could not read the image."));
-
-    reader.readAsDataURL(file);
+  const response = await fetch("/api/images", {
+    method: "POST",
+    credentials: "same-origin",
+    body: formData
   });
+
+  const result = await response.json();
+
+  if (!response.ok || !result.success || !result.imageUrl) {
+    throw new Error(
+      result.message || "Image upload failed."
+    );
+  }
+
+  return result.imageUrl;
 }
 
 function normalizeOffer(offer) {
@@ -182,8 +205,7 @@ function AdminOffers({ onBack }) {
       };
 
       if (imageFile) {
-        payload.imageBase64 = await fileToBase64(imageFile);
-        payload.imageContentType = imageFile.type;
+        payload.image = await uploadOfferImage(imageFile);
       }
 
       await manageOffers(payload);
@@ -378,7 +400,7 @@ function AdminOffers({ onBack }) {
           {loading ? (
             <p className="no-offers">Loading offers...</p>
           ) : offers.length === 0 ? (
-            <p className="no-offers">No offers found in Supabase.</p>
+            <p className="no-offers">No offers found.</p>
           ) : (
             <div className="offer-list">
               {offers.map((offer) => (

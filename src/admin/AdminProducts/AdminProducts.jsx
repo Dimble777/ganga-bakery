@@ -1,9 +1,9 @@
 
 import { useEffect, useState } from "react";
-import { supabase } from "../../utils/supabase";
+
 import "./AdminProducts.css";
 
-const BUCKET_NAME = "product-images";
+
 
 function AdminProducts({ onBack }) {
   const [categories, setCategories] = useState([]);
@@ -13,47 +13,55 @@ function AdminProducts({ onBack }) {
 
   const [name, setName] = useState("");
   const [category, setCategory] = useState("");
-  const [price, setPrice] = useState("");
-  const [description, setDescription] = useState("");
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState("");
   const [featured, setFeatured] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  async function loadData() {
-    setLoading(true);
-    setErrorMessage("");
 
-    try {
-      const [productsResult, categoriesResult] = await Promise.all([
-        supabase
-          .from("products")
-          .select("*")
-          .order("id", { ascending: true }),
-        supabase
-          .from("categories")
-          .select("*")
-          .order("id", { ascending: true }),
+async function loadData() {
+  setLoading(true);
+  setErrorMessage("");
+
+  try {
+    const [productsResponse, categoriesResponse] =
+      await Promise.all([
+        fetch("/api/products", { cache: "no-store" }),
+        fetch("/api/categories", { cache: "no-store" })
       ]);
 
-      if (productsResult.error) throw productsResult.error;
-      if (categoriesResult.error) throw categoriesResult.error;
-
-      setProducts(productsResult.data || []);
-      setCategories(
-        (categoriesResult.data || [])
-          .map((item) => item.name)
-          .filter(Boolean)
-      );
-    } catch (error) {
-      console.error("Unable to load admin products:", error);
-      setErrorMessage(
-        error.message || "Unable to load products from Supabase."
-      );
-    } finally {
-      setLoading(false);
+    if (!productsResponse.ok || !categoriesResponse.ok) {
+      throw new Error("Unable to load products or categories.");
     }
+
+    const productsData = await productsResponse.json();
+    const categoriesData = await categoriesResponse.json();
+
+    if (!Array.isArray(productsData) ||
+        !Array.isArray(categoriesData)) {
+      throw new Error("Invalid data received from backend.");
+    }
+
+    setProducts(
+      productsData.sort((a, b) => Number(a.id) - Number(b.id))
+    );
+
+    setCategories(
+      categoriesData
+        .map(item => item.name)
+        .filter(Boolean)
+    );
+
+  } catch (error) {
+    console.error("Unable to load admin products:", error);
+
+    setErrorMessage(
+      error.message || "Unable to load products from MongoDB."
+    );
+  } finally {
+    setLoading(false);
   }
+}
 
   useEffect(() => {
     loadData();
@@ -99,8 +107,6 @@ function AdminProducts({ onBack }) {
   const resetForm = () => {
     setName("");
     setCategory("");
-    setPrice("");
-    setDescription("");
     setImageFile(null);
     setFeatured(false);
 
@@ -108,109 +114,93 @@ function AdminProducts({ onBack }) {
     if (fileInput) fileInput.value = "";
   };
 
+
   const handleAddProduct = async (event) => {
     event.preventDefault();
 
-    if (isSubmitting) return;
-
     const trimmedName = name.trim();
-    const trimmedDescription = description.trim();
-    const numericPrice = Number(price);
 
-    if (
-      !trimmedName ||
-      !category ||
-      price === "" ||
-      !trimmedDescription
-    ) {
-      alert("Please fill in all required fields.");
+    if (!trimmedName || !category) {
+      setErrorMessage("Please enter product name and category.");
       return;
     }
 
-    if (!Number.isFinite(numericPrice) || numericPrice < 0) {
-      alert("Please enter a valid price.");
-      return;
-    }
+    if (isSubmitting) return;
 
     setIsSubmitting(true);
     setErrorMessage("");
 
-    let uploadedPath = null;
+    let imageUrl = "";
 
     try {
-      let imageUrl = "";
-
       if (imageFile) {
-        const safeName = imageFile.name
-          .replace(/[^a-zA-Z0-9._-]/g, "-");
+        const formData = new FormData();
+        formData.append("image", imageFile);
 
-        const filePath =
-          `${Date.now()}-${crypto.randomUUID()}-${safeName}`;
+        const uploadResponse = await fetch("/api/images", {
+          method: "POST",
+          credentials: "same-origin",
+          body: formData
+        });
 
-        const { data: uploadData, error: uploadError } =
-          await supabase.storage
-            .from(BUCKET_NAME)
-            .upload(filePath, imageFile, {
-              cacheControl: "3600",
-              upsert: false,
-              contentType: imageFile.type,
-            });
+        const uploadData = await uploadResponse.json();
 
-        if (uploadError) throw uploadError;
+        if (!uploadResponse.ok || !uploadData.imageUrl) {
+          throw new Error(
+            uploadData.message || "Image upload failed."
+          );
+        }
 
-        uploadedPath = uploadData.path;
-
-        const { data: publicUrlData } = supabase.storage
-          .from(BUCKET_NAME)
-          .getPublicUrl(uploadData.path);
-
-        imageUrl = publicUrlData.publicUrl;
+        imageUrl = uploadData.imageUrl;
       }
 
-      const { data: newProduct, error: insertError } = await supabase
-        .from("products")
-        .insert({
+      const response = await fetch("/api/products", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
           name: trimmedName,
           category,
-          price: numericPrice,
-          description: trimmedDescription,
           image: imageUrl,
-          featured,
+          featured
         })
-        .select()
-        .single();
+      });
 
-      if (insertError) throw insertError;
+      const data = await response.json();
 
-      setProducts((current) => [...current, newProduct]);
-      resetForm();
-      alert("Product added successfully!");
-    } catch (error) {
-      console.error("Unable to add product:", error);
-
-      // Clean up only the image uploaded during this failed attempt.
-      if (uploadedPath) {
-        const { error: cleanupError } = await supabase.storage
-          .from(BUCKET_NAME)
-          .remove([uploadedPath]);
-
-        if (cleanupError) {
-          console.error("Could not clean up uploaded image:", cleanupError);
-        }
+      if (!response.ok || !data.success || !data.product) {
+        throw new Error(
+          data.message || "Could not add product."
+        );
       }
 
+      setProducts((previous) => [
+        ...previous,
+        data.product
+      ]);
+
+      resetForm();
+
+      alert("Product added successfully!");
+
+    } catch (error) {
+      console.error("Could not add product:", error);
+
       setErrorMessage(
-        error.message ||
-          "Could not save the product. Check Supabase permissions."
+        error.message || "Could not add product."
       );
+
     } finally {
       setIsSubmitting(false);
     }
   };
 
+
   const handleDelete = async (product) => {
     const confirmed = window.confirm(
-      `Are you sure you want to delete "${product.name}"?`
+      'Are you sure you want to delete "' + product.name + '"?'
     );
 
     if (!confirmed) return;
@@ -218,17 +208,19 @@ function AdminProducts({ onBack }) {
     setErrorMessage("");
 
     try {
-      const { data, error } = await supabase
-        .from("products")
-        .delete()
-        .eq("id", product.id)
-        .select("id");
+      const response = await fetch(
+        "/api/products/" + encodeURIComponent(product.id),
+        {
+          method: "DELETE",
+          credentials: "same-origin"
+        }
+      );
 
-      if (error) throw error;
+      const data = await response.json();
 
-      if (!data || data.length === 0) {
+      if (!response.ok || !data.success) {
         throw new Error(
-          "The product was not deleted. Check your Supabase permissions."
+          data.message || "Could not delete product."
         );
       }
 
@@ -239,8 +231,10 @@ function AdminProducts({ onBack }) {
       );
 
       alert("Product deleted successfully.");
+
     } catch (error) {
       console.error("Unable to delete product:", error);
+
       setErrorMessage(
         error.message || "Could not delete the selected product."
       );
@@ -309,34 +303,9 @@ function AdminProducts({ onBack }) {
               {categories.length === 0 && (
                 <small>
                   No categories loaded. Check Manage Categories and
-                  the Supabase categories table.
+                  the MongoDB categories collection.
                 </small>
               )}
-            </div>
-
-            <div className="product-input">
-              <label htmlFor="product-price">Price (₹)</label>
-              <input
-                id="product-price"
-                type="number"
-                min="0"
-                step="0.01"
-                placeholder="Example: 650"
-                value={price}
-                onChange={(event) => setPrice(event.target.value)}
-                required
-              />
-            </div>
-
-            <div className="product-input product-description">
-              <label htmlFor="product-description">Description</label>
-              <textarea
-                id="product-description"
-                placeholder="Enter product description"
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-                required
-              />
             </div>
 
             <div className="product-input">
@@ -382,16 +351,15 @@ function AdminProducts({ onBack }) {
           <h2>Products ({products.length})</h2>
 
           {loading ? (
-            <p>Loading products from Supabase...</p>
+            <p>Loading products...</p>
           ) : products.length === 0 ? (
-            <p>No products found in the Supabase products table.</p>
+            <p>No products found.</p>
           ) : (
             <div className="product-table">
               <div className="product-table-header">
                 <span>Image</span>
                 <span>Product</span>
                 <span>Category</span>
-                <span>Price</span>
                 <span>Featured</span>
                 <span>Action</span>
               </div>
@@ -415,11 +383,9 @@ function AdminProducts({ onBack }) {
 
                   <span>
                     <strong>{product.name}</strong>
-                    <small>{product.description}</small>
                   </span>
 
                   <span>{product.category}</span>
-                  <span>₹{product.price}</span>
                   <span>{product.featured ? "⭐ Yes" : "No"}</span>
 
                   <button

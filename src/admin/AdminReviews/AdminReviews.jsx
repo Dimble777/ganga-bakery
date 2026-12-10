@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { supabase } from "../../utils/supabase";
+
 import "./AdminReviews.css";
 
 function AdminReviews({ onBack }) {
@@ -15,22 +15,35 @@ function AdminReviews({ onBack }) {
     const loadReviews = async () => {
       setLoading(true);
 
-      const { data, error } = await supabase
-        .from("reviews")
-        .select("*")
-        .order("created_at", { ascending: false });
+      try {
+        const response = await fetch("/api/admin/reviews", {
+          credentials: "same-origin",
+          cache: "no-store"
+        });
 
-      if (!active) return;
+        const data = await response.json();
 
-      if (error) {
+        if (!response.ok || !data.success || !Array.isArray(data.reviews)) {
+          throw new Error(data.message || "Unable to load reviews.");
+        }
+
+        if (active) {
+          setReviews(data.reviews);
+          setError("");
+        }
+
+      } catch (error) {
         console.error("Failed to load reviews:", error);
-        setError("Unable to load reviews.");
-      } else {
-        setReviews(data || []);
-        setError("");
-      }
 
-      setLoading(false);
+        if (active) {
+          setError("Unable to load reviews.");
+        }
+
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
     };
 
     loadReviews();
@@ -44,25 +57,38 @@ function AdminReviews({ onBack }) {
     setUpdatingId(id);
     setError("");
 
-    const { data, error } = await supabase
-      .from("reviews")
-      .update({ status })
-      .eq("id", id)
-      .select()
-      .single();
+    try {
+      const response = await fetch(
+        "/api/admin/reviews/" + encodeURIComponent(id) + "/status",
+        {
+          method: "PATCH",
+          credentials: "same-origin",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ status })
+        }
+      );
 
-    if (error) {
-      console.error("Failed to update review:", error);
-      setError("Unable to update review status.");
-    } else {
+      const data = await response.json();
+
+      if (!response.ok || !data.success || !data.review) {
+        throw new Error(data.message || "Unable to update review.");
+      }
+
       setReviews((current) =>
         current.map((review) =>
-          review.id === id ? data : review
+          review.id === id ? data.review : review
         )
       );
-    }
 
-    setUpdatingId(null);
+    } catch (error) {
+      console.error("Failed to update review:", error);
+      setError("Unable to update review status.");
+
+    } finally {
+      setUpdatingId(null);
+    }
   };
 
   return (

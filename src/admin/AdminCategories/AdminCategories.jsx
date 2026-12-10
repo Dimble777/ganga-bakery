@@ -1,6 +1,5 @@
 
 import { useEffect, useState } from "react";
-import { supabase } from "../../utils/supabase";
 import "./AdminCategories.css";
 
 function AdminCategories({ onBack }) {
@@ -15,110 +14,106 @@ function AdminCategories({ onBack }) {
   }, []);
 
   
+
 async function loadCategories() {
   setLoading(true);
   setErrorMessage("");
 
   try {
-    const { data, error } = await supabase
-      .from("categories")
-      .select("id, name")
-      .order("id", { ascending: true });
+    const response = await fetch("/api/categories", {
+      cache: "no-store"
+    });
 
-    console.log("Categories returned:", data);
-    console.log("Categories query error:", error);
+    const data = await response.json();
 
-    if (error) {
-      throw error;
+    if (!response.ok || !Array.isArray(data)) {
+      throw new Error(data.message || "Could not load categories.");
     }
 
-    setCategories(data || []);
+    setCategories(data);
   } catch (error) {
-    console.error("Could not load Supabase categories:", error);
-
-    setErrorMessage(
-      error.message || "Could not load categories from Supabase."
-    );
+    setErrorMessage(error.message || "Could not load categories.");
   } finally {
     setLoading(false);
   }
 }
 
+async function handleAddCategory(event) {
+  event.preventDefault();
 
-  async function handleAddCategory(event) {
-    event.preventDefault();
+  const name = newCategory.trim();
 
-    const name = newCategory.trim();
+  if (!name || isSubmitting) return;
 
-    if (!name || isSubmitting) return;
-
-    if (
-      categories.some(
-        (item) => item.name.toLowerCase() === name.toLowerCase()
-      )
-    ) {
-      setErrorMessage("This category already exists.");
-      return;
-    }
-
-    setIsSubmitting(true);
-    setErrorMessage("");
-
-    try {
-      const { data, error } = await supabase
-        .from("categories")
-        .insert({ name })
-        .select("id, name")
-        .single();
-
-      if (error) throw error;
-
-      setCategories((current) => [...current, data]);
-      setNewCategory("");
-    } catch (error) {
-      console.error("Could not add category:", error);
-      setErrorMessage(
-        error.message || "Could not add the category to Supabase."
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
+  if (categories.some(
+    item => item.name.toLowerCase() === name.toLowerCase()
+  )) {
+    setErrorMessage("This category already exists.");
+    return;
   }
 
-  async function handleDeleteCategory(category) {
-    const confirmed = window.confirm(
-      `Are you sure you want to delete "${category.name}"? This does not delete products in that category.`
+  setIsSubmitting(true);
+  setErrorMessage("");
+
+  try {
+    const response = await fetch("/api/categories", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ name })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || "Could not add category.");
+    }
+
+    setCategories(current => [...current, data.category]);
+    setNewCategory("");
+
+  } catch (error) {
+    setErrorMessage(error.message || "Could not add category.");
+  } finally {
+    setIsSubmitting(false);
+  }
+}
+
+async function handleDeleteCategory(category) {
+  const confirmed = window.confirm(
+    "Are you sure you want to delete " + category.name +
+    "? This does not delete products in that category."
+  );
+
+  if (!confirmed) return;
+
+  setErrorMessage("");
+
+  try {
+    const response = await fetch(
+      "/api/categories/" + category.id,
+      {
+        method: "DELETE",
+        credentials: "same-origin"
+      }
     );
 
-    if (!confirmed) return;
+    const data = await response.json();
 
-    setErrorMessage("");
-
-    try {
-      const { data, error } = await supabase
-        .from("categories")
-        .delete()
-        .eq("id", category.id)
-        .select("id");
-
-      if (error) throw error;
-
-      if (!data || data.length === 0) {
-        throw new Error(
-          "The category was not deleted. Check Supabase permissions."
-        );
-      }
-
-      setCategories((current) =>
-        current.filter((item) => item.id !== category.id)
-      );
-    } catch (error) {
-      console.error("Could not delete category:", error);
-      setErrorMessage(
-        error.message || "Could not delete the category from Supabase."
-      );
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || "Could not delete category.");
     }
+
+    setCategories(current =>
+      current.filter(item => item.id !== category.id)
+    );
+
+  } catch (error) {
+    setErrorMessage(error.message || "Could not delete category.");
   }
+}
 
   return (
     <div className="admin-categories">
@@ -158,9 +153,9 @@ async function loadCategories() {
         <h3>Existing Categories</h3>
 
         {loading ? (
-          <p>Loading categories from Supabase...</p>
+          <p>Loading categories...</p>
         ) : categories.length === 0 ? (
-          <p>No categories found in Supabase.</p>
+          <p>No categories found.</p>
         ) : (
           categories.map((category) => (
             <div className="category-item" key={category.id}>

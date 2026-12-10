@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { supabase } from "../../utils/supabase";
+
 import "./OutletDetails.css";
 
 function OutletDetails() {
@@ -20,15 +20,17 @@ function OutletDetails() {
       setError(false);
 
       try {
-        const { data, error: queryError } = await supabase
-          .from("outlets")
-          .select("*")
-          .eq("id", id)
-          .eq("active", true)
-          .maybeSingle();
+        const response = await fetch(
+          "/api/outlets/" + encodeURIComponent(id),
+          { cache: "no-store" }
+        );
 
-        if (queryError) {
-          throw queryError;
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            data.message || "Could not load outlet."
+          );
         }
 
         if (mounted) {
@@ -36,7 +38,7 @@ function OutletDetails() {
           setError(!data);
         }
       } catch (err) {
-        console.error("Error loading outlet from Supabase:", err);
+        console.error("Error loading outlet from MongoDB:", err);
 
         if (mounted) {
           setOutlet(null);

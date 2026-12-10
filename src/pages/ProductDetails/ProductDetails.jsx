@@ -117,13 +117,7 @@ function ProductDetails() {
             <span></span>
           </div>
 
-          <p className="product-details-price">
-            ₹{product.price}
-          </p>
 
-          <p className="product-details-description">
-            {product.description}
-          </p>
 
           <button
             className="product-order-btn"

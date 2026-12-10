@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { supabase } from "../../utils/supabase";
+
 import "./CustomerReviews.css";
 import ReviewForm from "./ReviewForm";
 
@@ -17,22 +17,33 @@ function CustomerReviews() {
       setLoading(true);
       setError("");
 
-      const { data, error: fetchError } = await supabase
-        .from("reviews")
-        .select("id, name, location, rating, review")
-        .eq("status", "approved")
-        .order("created_at", { ascending: false });
+      try {
+        const response = await fetch("/api/reviews", {
+          cache: "no-store"
+        });
 
-      if (!active) return;
+        const data = await response.json();
 
-      if (fetchError) {
-        console.error("Error loading reviews:", fetchError);
-        setError("Unable to load customer reviews.");
-      } else {
-        setReviews(data || []);
+        if (!response.ok || !Array.isArray(data)) {
+          throw new Error("Unable to load customer reviews.");
+        }
+
+        if (active) {
+          setReviews(data);
+        }
+
+      } catch (error) {
+        console.error("Error loading reviews:", error);
+
+        if (active) {
+          setError("Unable to load customer reviews.");
+        }
+
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
       }
-
-      setLoading(false);
     };
 
     loadReviews();
